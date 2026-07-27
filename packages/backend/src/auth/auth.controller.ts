@@ -1,5 +1,6 @@
 import { ApiProperty, ApiTags } from '@nestjs/swagger';
-import { IsEmail, IsString, MinLength } from 'class-validator';
+import { IsString, MaxLength, MinLength } from 'class-validator';
+import { Transform } from 'class-transformer';
 import { Controller, Post, Get, Body, Req, HttpCode, HttpStatus } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
 import { ApiBearerAuth } from '@nestjs/swagger';
@@ -8,9 +9,12 @@ import { Public } from '../common/decorators/public.decorator';
 import type { AuthenticatedUser } from './auth.types';
 
 class LoginDto {
-  @ApiProperty({ example: 'admin@hub.local' })
-  @IsEmail()
-  email!: string;
+  @ApiProperty({ example: 'admin' })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  @Transform(({ value }: { value: string }) => value.trim().toLowerCase())
+  username!: string;
 
   @ApiProperty({ example: 'Admin@123', minLength: 8 })
   @IsString()
@@ -35,7 +39,7 @@ export class AuthController {
   @HttpCode(HttpStatus.OK)
   @Post('login')
   login(@Body() dto: LoginDto): Promise<LoginResult> {
-    return this.auth.login(dto.email, dto.password);
+    return this.auth.login(dto.username, dto.password);
   }
 
   @Public()

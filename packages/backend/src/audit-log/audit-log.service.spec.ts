@@ -3,7 +3,7 @@ import { AuditLogService } from './audit-log.service';
 
 function fakePrisma() {
   const logs: any[] = [];
-  const users = new Map([['u1', { email: 'admin@hub.local', fullName: 'Admin' }]]);
+  const users = new Map([['u1', { username: 'admin', fullName: 'Admin' }]]);
 
   return {
     auditLog: {
@@ -65,7 +65,7 @@ describe('AuditLogService', () => {
     const actions = res.data.map((r) => r.action);
     expect(actions).toContain('PRODUCT_UPDATE');
     expect(actions).toContain('USER_CREATE');
-    expect(res.data.find((r) => r.action === 'PRODUCT_UPDATE')?.userEmail).toBe('admin@hub.local');
+    expect(res.data.find((r) => r.action === 'PRODUCT_UPDATE')?.userEmail).toBe('admin');
   });
 
   it('filters by action prefix', async () => {

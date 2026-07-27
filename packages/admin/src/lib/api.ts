@@ -173,8 +173,8 @@ function normalizeProductsPage(page: PaginatedProducts): PaginatedProducts {
 
 // ─── API namespaces ───────────────────────────────────────────────────────────
 export const authApi = {
-  login: (email: string, password: string) =>
-    api.post<LoginResult>('/auth/login', { email, password }).then((r) => r.data),
+  login: (username: string, password: string) =>
+    api.post<LoginResult>('/auth/login', { username, password }).then((r) => r.data),
   refresh: (refreshToken: string) =>
     api.post<LoginResult>('/auth/refresh', { refreshToken }).then((r) => r.data),
   me: () => api.get<SafeUser>('/auth/me').then((r) => r.data),

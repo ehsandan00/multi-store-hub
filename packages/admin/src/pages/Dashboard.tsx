@@ -47,7 +47,7 @@ export function Dashboard() {
       <div>
         <h1 className="text-xl font-semibold text-slate-900 sm:text-2xl">{t('dashboard.title')}</h1>
         <p className="mt-1 text-sm text-slate-500">
-          {t('dashboard.welcome', { email: user?.email })}{' '}
+          {t('dashboard.welcome', { username: user?.username })}{' '}
           <Badge tone="blue">{user && t(`roles.${user.role}`)}</Badge>
         </p>
       </div>

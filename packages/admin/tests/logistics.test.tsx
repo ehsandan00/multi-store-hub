@@ -68,7 +68,7 @@ const created: LogisticsOrderRow = {
   employee: {
     id: 'employee-id',
     fullName: 'کارمند آزمایشی',
-    email: 'employee@hub.local',
+    username: 'employee',
     role: 'WAREHOUSE_STAFF',
   },
   items: [
@@ -109,7 +109,7 @@ describe('LogisticsPage', () => {
       {
         id: 'employee-id',
         fullName: 'کارمند آزمایشی',
-        email: 'employee@hub.local',
+        username: 'employee',
         role: 'WAREHOUSE_STAFF',
       },
     ]);

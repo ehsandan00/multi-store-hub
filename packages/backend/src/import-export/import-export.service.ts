@@ -614,7 +614,7 @@ export class ImportExportService {
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
         take: pageSize,
-        include: { user: { select: { email: true, fullName: true } } },
+        include: { user: { select: { username: true, fullName: true } } },
       }),
     ]);
     return { data: rows, total, page, pageSize };

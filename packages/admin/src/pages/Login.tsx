@@ -14,7 +14,7 @@ export function Login() {
   const location = useLocation();
   const toast = useToast();
 
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -26,9 +26,9 @@ export function Login() {
     setError(null);
     setLoading(true);
     try {
-      const res = await authApi.login(email.trim().toLowerCase(), password);
+      const res = await authApi.login(username.trim().toLowerCase(), password);
       setSession(res.user, res.accessToken, res.refreshToken);
-      toast.success(t('login.welcomeBack', { email: res.user.email }));
+      toast.success(t('login.welcomeBack', { username: res.user.username }));
       navigate(from, { replace: true });
     } catch (err) {
       const apiErr = toApiError(err);
@@ -61,15 +61,16 @@ export function Login() {
 
         <form onSubmit={handleSubmit} className="card space-y-4 p-6">
           <Input
-            id="email"
-            label={t('login.email')}
+            id="username"
+            label={t('login.username')}
             type="text"
-            inputMode="email"
             autoComplete="username"
+            autoCapitalize="none"
+            autoCorrect="off"
             required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder={t('login.emailPlaceholder')}
+            value={username}
+            onChange={(e) => setUsername(e.target.value)}
+            placeholder={t('login.usernamePlaceholder')}
           />
           <Input
             id="password"

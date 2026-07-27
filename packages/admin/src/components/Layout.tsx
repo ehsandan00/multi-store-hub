@@ -83,10 +83,10 @@ export function Layout() {
     <div className="border-t border-slate-100 px-4 py-3">
       <div className="flex items-center gap-3">
         <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-100 text-sm font-semibold text-brand-700">
-          {user?.email?.[0]?.toUpperCase() ?? 'U'}
+          {user?.username?.[0]?.toUpperCase() ?? 'U'}
         </div>
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium text-slate-900">{user?.email ?? '—'}</p>
+          <p className="truncate text-sm font-medium text-slate-900">{user?.username ?? '—'}</p>
           <p className="truncate text-xs text-slate-500">
             {user && t(`roles.${user.role}`)}
           </p>

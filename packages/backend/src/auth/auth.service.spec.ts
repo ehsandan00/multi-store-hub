@@ -8,19 +8,20 @@ import { PrismaService } from '../prisma/prisma.service';
 
 function fakePrisma(users: any[] = []): any {
   const byId = new Map<string, any>();
-  const byEmail = new Map<string, any>();
+  const byUsername = new Map<string, any>();
   for (const u of users) {
     byId.set(u.id, u);
-    byEmail.set(u.email, u);
+    byUsername.set(u.username, u);
   }
   return {
     user: {
-      findUnique: async ({ where }: any) => byId.get(where.id) ?? byEmail.get(where.email) ?? null,
+      findUnique: async ({ where }: any) =>
+        byId.get(where.id) ?? byUsername.get(where.username) ?? null,
       update: async ({ where, data }: any) => {
         const u = byId.get(where.id);
         const merged = { ...u, ...data };
         byId.set(where.id, merged);
-        byEmail.set(merged.email, merged);
+        byUsername.set(merged.username, merged);
         return merged;
       },
     },
@@ -66,7 +67,7 @@ describe('AuthService', () => {
     const passwordHash = await bcrypt.hash('Password@123', 12);
     const user = {
       id: 'u1',
-      email: 'admin@hub.local',
+      username: 'admin',
       passwordHash,
       role: 'ADMIN',
       isActive: true,
@@ -76,28 +77,27 @@ describe('AuthService', () => {
   });
 
   it('issues access + refresh tokens with correct payload', async () => {
-    const res = await svc.login('admin@hub.local', 'Password@123');
+    const res = await svc.login('admin', 'Password@123');
     expect(res.accessToken).toBeTruthy();
     expect(res.refreshToken).toBeTruthy();
     expect(res.user.id).toBe('u1');
     expect(res.user.role).toBe('ADMIN');
+    expect(res.user.username).toBe('admin');
   });
 
   it('rejects wrong password', async () => {
-    await expect(svc.login('admin@hub.local', 'wrong')).rejects.toThrow(UnauthorizedException);
+    await expect(svc.login('admin', 'wrong')).rejects.toThrow(UnauthorizedException);
   });
 
   it('rejects inactive users', async () => {
     prisma.user.findUnique = async () => ({
       id: 'u1',
-      email: 'admin@hub.local',
+      username: 'admin',
       passwordHash: await bcrypt.hash('Password@123', 12),
       role: 'ADMIN',
       isActive: false,
     });
-    await expect(svc.login('admin@hub.local', 'Password@123')).rejects.toThrow(
-      UnauthorizedException,
-    );
+    await expect(svc.login('admin', 'Password@123')).rejects.toThrow(UnauthorizedException);
   });
 
   it('me() throws if user not found', async () => {

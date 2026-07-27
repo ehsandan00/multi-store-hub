@@ -10,8 +10,8 @@ import type {
 } from './logistics-orders.dto';
 
 const LOGISTICS_INCLUDE = {
-  createdBy: { select: { id: true, fullName: true, email: true } },
-  employee: { select: { id: true, fullName: true, email: true, role: true } },
+  createdBy: { select: { id: true, fullName: true, username: true } },
+  employee: { select: { id: true, fullName: true, username: true, role: true } },
   items: {
     include: {
       product: {
@@ -49,7 +49,7 @@ export class LogisticsOrdersService {
   listEmployees() {
     return this.prisma.user.findMany({
       where: { isActive: true },
-      select: { id: true, fullName: true, email: true, role: true },
+      select: { id: true, fullName: true, username: true, role: true },
       orderBy: { fullName: 'asc' },
     });
   }
@@ -68,7 +68,7 @@ export class LogisticsOrdersService {
         { phone: { contains: search, mode: 'insensitive' } },
         { city: { contains: search, mode: 'insensitive' } },
         { employee: { fullName: { contains: search, mode: 'insensitive' } } },
-        { employee: { email: { contains: search, mode: 'insensitive' } } },
+        { employee: { username: { contains: search, mode: 'insensitive' } } },
         { items: { some: { productName: { contains: search, mode: 'insensitive' } } } },
         { items: { some: { skuMaster: { contains: search, mode: 'insensitive' } } } },
       ];

@@ -29,17 +29,17 @@ describe('Login page', () => {
     vi.restoreAllMocks();
   });
 
-  it('renders email + password fields and a submit button', () => {
+  it('renders username + password fields and a submit button', () => {
     renderLogin();
-    expect(screen.getByLabelText(/ایمیل/i)).toBeInTheDocument();
+    expect(screen.getByLabelText(/نام کاربری/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/رمز عبور/i)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /ورود/ })).toBeInTheDocument();
   });
 
-  it('calls authApi.login with lowercased email and stores session on success', async () => {
+  it('calls authApi.login with lowercased username and stores session on success', async () => {
     const user = userEvent.setup();
     const fake = {
-      user: { id: 'u1', email: 'admin@hub.local', role: 'ADMIN' as const },
+      user: { id: 'u1', username: 'admin', role: 'ADMIN' as const },
       accessToken: 'access-tok',
       refreshToken: 'refresh-tok',
       expiresIn: '15m',
@@ -48,13 +48,13 @@ describe('Login page', () => {
 
     renderLogin();
 
-    await user.type(screen.getByLabelText(/ایمیل/i), 'ADMIN@HUB.LOCAL');
+    await user.type(screen.getByLabelText(/نام کاربری/i), 'ADMIN');
     await user.type(screen.getByLabelText(/رمز عبور/i), 'Admin@123');
     await user.click(screen.getByRole('button', { name: /ورود/ }));
 
-    expect(loginSpy).toHaveBeenCalledWith('admin@hub.local', 'Admin@123');
+    expect(loginSpy).toHaveBeenCalledWith('admin', 'Admin@123');
     expect(useAuthStore.getState().accessToken).toBe('access-tok');
-    expect(useAuthStore.getState().user?.email).toBe('admin@hub.local');
+    expect(useAuthStore.getState().user?.username).toBe('admin');
   });
 
   it('shows an invalid-credentials message on 401', async () => {
@@ -66,11 +66,11 @@ describe('Login page', () => {
 
     renderLogin();
 
-    await user.type(screen.getByLabelText(/ایمیل/i), 'x@y.z');
+    await user.type(screen.getByLabelText(/نام کاربری/i), 'unknown');
     await user.type(screen.getByLabelText(/رمز عبور/i), 'wrongpwd');
     await user.click(screen.getByRole('button', { name: /ورود/ }));
 
-    expect(await screen.findByText(/ایمیل یا رمز عبور نادرست/i)).toBeInTheDocument();
+    expect(await screen.findByText(/نام کاربری یا رمز عبور نادرست/i)).toBeInTheDocument();
     expect(useAuthStore.getState().accessToken).toBeNull();
   });
 });

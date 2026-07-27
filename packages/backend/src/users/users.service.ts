@@ -9,7 +9,8 @@ const MIN_PASSWORD_LENGTH = 8;
 
 export interface SafeUser {
   id: string;
-  email: string;
+  username: string;
+  email: string | null;
   fullName: string;
   role: Role;
   isActive: boolean;
@@ -39,12 +40,13 @@ export class UsersService {
   }
 
   async create(dto: CreateUserDto): Promise<SafeUser> {
-    const existing = await this.prisma.user.findUnique({ where: { email: dto.email } });
-    if (existing) throw new ConflictException('Email already in use');
+    const existing = await this.prisma.user.findUnique({ where: { username: dto.username } });
+    if (existing) throw new ConflictException('Username already in use');
     const passwordHash = await hash(dto.password, SALT_ROUNDS);
     const user = await this.prisma.user.create({
       data: {
-        email: dto.email,
+        username: dto.username,
+        email: dto.email ?? null,
         fullName: dto.fullName,
         passwordHash,
         role: dto.role ?? Role.VIEWER,

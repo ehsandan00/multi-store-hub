@@ -94,7 +94,7 @@ function renderList() {
 describe('Orders list page', () => {
   beforeEach(() => {
     useAuthStore.setState({
-      user: { id: 'u1', email: 'admin@hub.local', role: 'ADMIN' },
+      user: { id: 'u1', username: 'admin', role: 'ADMIN' },
       accessToken: 'tok',
       refreshToken: 'rtok',
     });

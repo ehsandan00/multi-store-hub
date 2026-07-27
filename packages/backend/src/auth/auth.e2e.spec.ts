@@ -75,14 +75,14 @@ describe('Auth e2e (JwtAuthGuard + RolesGuard + Passport JWT, no DB)', () => {
   beforeAll(async () => {
     const admin = {
       id: 'u-admin',
-      email: 'admin@hub.local',
+      username: 'admin',
       passwordHash: await bcrypt.hash('Admin@12345', 12),
       role: Role.ADMIN,
       isActive: true,
     };
     const viewer = {
       id: 'u-viewer',
-      email: 'viewer@hub.local',
+      username: 'viewer',
       passwordHash: await bcrypt.hash('Viewer@12345', 12),
       role: Role.VIEWER,
       isActive: true,
@@ -92,8 +92,8 @@ describe('Auth e2e (JwtAuthGuard + RolesGuard + Passport JWT, no DB)', () => {
         findUnique: async ({ where }: any) => {
           if (where.id === admin.id) return admin;
           if (where.id === viewer.id) return viewer;
-          if (where.email === admin.email) return admin;
-          if (where.email === viewer.email) return viewer;
+          if (where.username === admin.username) return admin;
+          if (where.username === viewer.username) return viewer;
           return null;
         },
       },
@@ -125,13 +125,13 @@ describe('Auth e2e (JwtAuthGuard + RolesGuard + Passport JWT, no DB)', () => {
     // Log in both users once — these tokens are reused across assertions.
     const adminRes = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'admin@hub.local', password: 'Admin@12345' })
+      .send({ username: 'admin', password: 'Admin@12345' })
       .expect(200);
     adminLogin = { accessToken: adminRes.body.accessToken, refreshToken: adminRes.body.refreshToken };
 
     const viewerRes = await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'viewer@hub.local', password: 'Viewer@12345' })
+      .send({ username: 'viewer', password: 'Viewer@12345' })
       .expect(200);
     viewerLogin = { accessToken: viewerRes.body.accessToken };
   });
@@ -144,7 +144,7 @@ describe('Auth e2e (JwtAuthGuard + RolesGuard + Passport JWT, no DB)', () => {
   it('POST /auth/login rejects wrong password with 401', async () => {
     await request(app.getHttpServer())
       .post('/auth/login')
-      .send({ email: 'admin@hub.local', password: 'wrong' })
+      .send({ username: 'admin', password: 'wrong' })
       .expect(401);
   });
 
@@ -169,7 +169,7 @@ describe('Auth e2e (JwtAuthGuard + RolesGuard + Passport JWT, no DB)', () => {
       .get('/probe/me')
       .set('Authorization', `Bearer ${adminLogin.accessToken}`)
       .expect(200);
-    expect(res.body).toEqual({ id: 'u-admin', email: 'admin@hub.local', role: 'ADMIN' });
+    expect(res.body).toEqual({ id: 'u-admin', username: 'admin', role: 'ADMIN' });
   });
 
   it('GET /probe/me with a malformed bearer returns 401', async () => {
@@ -184,7 +184,7 @@ describe('Auth e2e (JwtAuthGuard + RolesGuard + Passport JWT, no DB)', () => {
       .get('/auth/me')
       .set('Authorization', `Bearer ${adminLogin.accessToken}`)
       .expect(200);
-    expect(res.body).toEqual({ id: 'u-admin', email: 'admin@hub.local', role: 'ADMIN' });
+    expect(res.body).toEqual({ id: 'u-admin', username: 'admin', role: 'ADMIN' });
   });
 
   // ─── @Public routes bypass auth ─────────────────────────────────────────

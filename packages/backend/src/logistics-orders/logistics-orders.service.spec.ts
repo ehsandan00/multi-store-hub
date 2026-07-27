@@ -21,7 +21,7 @@ describe('LogisticsOrdersService', () => {
           ...data,
           createdAt: new Date(),
           updatedAt: new Date(),
-          createdBy: { id: 'user-id', fullName: 'Admin', email: 'admin@hub.local' },
+          createdBy: { id: 'user-id', fullName: 'Admin', username: 'admin' },
           items: data.items.create.map((item: any) => ({ id: `item-${item.productId}`, ...item })),
         })),
         findUnique: jest.fn().mockResolvedValue({ id: 'order-id' }),
@@ -65,7 +65,7 @@ describe('LogisticsOrdersService', () => {
           { productId: products[1]!.id, quantity: 1 },
         ],
       },
-      { id: 'user-id', email: 'admin@hub.local', role: 'ADMIN' },
+      { id: 'user-id', username: 'admin', role: 'ADMIN' },
     );
 
     const createData = tx.logisticsOrder.create.mock.calls[0]![0].data;
@@ -96,7 +96,7 @@ describe('LogisticsOrdersService', () => {
           status: 'SENT',
           items: [{ productId: products[0]!.id, quantity: 1 }],
         },
-        { id: 'user-id', email: 'admin@hub.local', role: 'ADMIN' },
+        { id: 'user-id', username: 'admin', role: 'ADMIN' },
       ),
     ).rejects.toBeInstanceOf(BadRequestException);
   });

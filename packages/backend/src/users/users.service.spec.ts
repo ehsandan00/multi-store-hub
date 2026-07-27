@@ -5,34 +5,25 @@ import { Role } from '@prisma/client';
 import { UsersService } from './users.service';
 import type { PrismaService } from '../prisma/prisma.service';
 
-// bcrypt at 12 rounds is CPU-heavy; under parallel Jest workers the hashing
-// can exceed the 5s default per-test timeout. Give these tests headroom.
 jest.setTimeout(30_000);
 
-/**
- * In-memory Prisma double scoped to the surface UsersService uses.
- * Importantly: there is NO AuthService here — the regression being covered
- * is that UsersService.changePassword now hashes inline with bcrypt instead
- * of injecting AuthService (which previously broke DI because UsersModule
- * did not import AuthModule).
- */
 function fakePrisma(users: any[] = []): any {
   const byId = new Map<string, any>();
-  const byEmail = new Map<string, any>();
+  const byUsername = new Map<string, any>();
   for (const u of users) {
     byId.set(u.id, u);
-    byEmail.set(u.email, u);
+    byUsername.set(u.username, u);
   }
   let id = 0;
   return {
     user: {
       findUnique: async ({ where }: any) =>
-        byId.get(where.id) ?? byEmail.get(where.email) ?? null,
+        byId.get(where.id) ?? byUsername.get(where.username) ?? null,
       findMany: async () => Array.from(byId.values()),
       create: async ({ data }: any) => {
         const row = { id: `u${++id}`, createdAt: new Date(), updatedAt: new Date(), ...data };
         byId.set(row.id, row);
-        byEmail.set(row.email, row);
+        byUsername.set(row.username, row);
         return row;
       },
       update: async ({ where, data }: any) => {
@@ -40,14 +31,14 @@ function fakePrisma(users: any[] = []): any {
         if (!existing) throw new Error('not found');
         const merged = { ...existing, ...data, updatedAt: new Date() };
         byId.set(where.id, merged);
-        byEmail.set(merged.email, merged);
+        byUsername.set(merged.username, merged);
         return merged;
       },
       delete: async ({ where }: any) => {
         const existing = byId.get(where.id);
         if (!existing) throw new Error('not found');
         byId.delete(where.id);
-        byEmail.delete(existing.email);
+        byUsername.delete(existing.username);
         return existing;
       },
     },
@@ -64,31 +55,29 @@ describe('UsersService (no AuthService dependency — DI regression)', () => {
   });
 
   it('create() hashes the password and toSafe() omits the hash', async () => {
-    // Service stores the email as passed; lowercasing is the DTO's job
-    // (class-validator @Transform). We exercise that layer separately via e2e.
     const u = await svc.create({
-      email: 'alice@hub.local',
+      username: 'alice',
       fullName: 'Alice',
       password: 'Sup3rSecret!',
       role: Role.WAREHOUSE_STAFF,
     });
-    expect(u.email).toBe('alice@hub.local');
+    expect(u.username).toBe('alice');
     expect((u as any).passwordHash).toBeUndefined();
     const stored = await prisma.user.findUnique({ where: { id: u.id } });
     expect(stored.passwordHash).not.toBe('Sup3rSecret!');
     expect(await bcrypt.compare('Sup3rSecret!', stored.passwordHash)).toBe(true);
   });
 
-  it('create() rejects duplicate emails with ConflictException', async () => {
-    await svc.create({ email: 'dup@hub.local', fullName: 'A', password: 'password1', role: Role.VIEWER });
+  it('create() rejects duplicate usernames with ConflictException', async () => {
+    await svc.create({ username: 'dup', fullName: 'A', password: 'password1', role: Role.VIEWER });
     await expect(
-      svc.create({ email: 'dup@hub.local', fullName: 'B', password: 'password2', role: Role.VIEWER }),
+      svc.create({ username: 'dup', fullName: 'B', password: 'password2', role: Role.VIEWER }),
     ).rejects.toThrow(ConflictException);
   });
 
   it('changePassword() hashes the new password inline (no AuthService)', async () => {
     const u = await svc.create({
-      email: 'bob@hub.local',
+      username: 'bob',
       fullName: 'Bob',
       password: 'oldPassword1',
       role: Role.VIEWER,
@@ -101,13 +90,12 @@ describe('UsersService (no AuthService dependency — DI regression)', () => {
 
   it('changePassword() enforces the minimum length before hashing', async () => {
     const u = await svc.create({
-      email: 'carol@hub.local',
+      username: 'carol',
       fullName: 'Carol',
       password: 'longEnough1',
       role: Role.VIEWER,
     });
     await expect(svc.changePassword(u.id, 'short')).rejects.toThrow(ConflictException);
-    // Unchanged: original password still verifies.
     const stored = await prisma.user.findUnique({ where: { id: u.id } });
     expect(await bcrypt.compare('longEnough1', stored.passwordHash)).toBe(true);
   });
@@ -127,8 +115,8 @@ describe('UsersService (no AuthService dependency — DI regression)', () => {
   });
 
   it('list() returns users without password hashes', async () => {
-    await svc.create({ email: 'a@hub.local', fullName: 'A', password: 'password1', role: Role.VIEWER });
-    await svc.create({ email: 'b@hub.local', fullName: 'B', password: 'password2', role: Role.ADMIN });
+    await svc.create({ username: 'a', fullName: 'A', password: 'password1', role: Role.VIEWER });
+    await svc.create({ username: 'b', fullName: 'B', password: 'password2', role: Role.ADMIN });
     const rows = await svc.list();
     expect(rows).toHaveLength(2);
     for (const r of rows) {

@@ -12,19 +12,22 @@ async function main(): Promise<void> {
   // ─── Users ────────────────────────────────────────────────────────────
   const users = [
     {
-      email: 'admin@hub.local',
+      username: 'admin',
+      email: null,
       fullName: 'Hub Admin',
       password: 'Admin@123',
       role: Role.ADMIN,
     },
     {
-      email: 'warehouse@hub.local',
+      username: 'warehouse',
+      email: null,
       fullName: 'Warehouse Staff',
       password: 'Warehouse@123',
       role: Role.WAREHOUSE_STAFF,
     },
     {
-      email: 'viewer@hub.local',
+      username: 'viewer',
+      email: null,
       fullName: 'Read Only Viewer',
       password: 'Viewer@123',
       role: Role.VIEWER,
@@ -34,11 +37,18 @@ async function main(): Promise<void> {
   for (const u of users) {
     const passwordHash = await hash(u.password, SALT_ROUNDS);
     await prisma.user.upsert({
-      where: { email: u.email },
-      update: { passwordHash, fullName: u.fullName, role: u.role, isActive: true },
-      create: { email: u.email, fullName: u.fullName, passwordHash, role: u.role, isActive: true },
+      where: { username: u.username },
+      update: { passwordHash, fullName: u.fullName, role: u.role, isActive: true, email: u.email },
+      create: {
+        username: u.username,
+        email: u.email,
+        fullName: u.fullName,
+        passwordHash,
+        role: u.role,
+        isActive: true,
+      },
     });
-    console.log(`  ✓ user ${u.email} (${u.role})`);
+    console.log(`  ✓ user ${u.username} (${u.role})`);
   }
 
   // ─── Example products ─────────────────────────────────────────────────
@@ -78,7 +88,7 @@ async function main(): Promise<void> {
     },
   ];
 
-  const admin = await prisma.user.findUnique({ where: { email: 'admin@hub.local' } });
+  const admin = await prisma.user.findUnique({ where: { username: 'admin' } });
   if (!admin) throw new Error('Seed admin user missing');
 
   for (const p of products) {

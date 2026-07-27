@@ -385,7 +385,7 @@ export function ImportExportPage() {
                     {j.createdCount} / {j.updatedCount} / {j.failedCount}
                   </td>
                   <td className="text-slate-500">{formatDateTime(j.startedAt)}</td>
-                  <td className="text-slate-500">{j.user?.email ?? t('common.emDash')}</td>
+                  <td className="text-slate-500">{j.user?.username ?? t('common.emDash')}</td>
                 </tr>
               ))}
               {jobsQ.data && jobsQ.data.data.length === 0 && (

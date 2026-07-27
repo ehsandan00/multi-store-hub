@@ -73,7 +73,7 @@ function renderPage() {
 describe('Sync page', () => {
   beforeEach(() => {
     useAuthStore.setState({
-      user: { id: 'u1', email: 'admin@hub.local', role: 'ADMIN' },
+      user: { id: 'u1', username: 'admin', role: 'ADMIN' },
       accessToken: 'tok',
       refreshToken: 'rtok',
     });
@@ -122,7 +122,7 @@ describe('Sync page', () => {
 
   it('hides the Push/Pull buttons and schedule controls for VIEWERs (read-only)', async () => {
     useAuthStore.setState({
-      user: { id: 'u3', email: 'viewer@hub.local', role: 'VIEWER' },
+      user: { id: 'u3', username: 'viewer', role: 'VIEWER' },
       accessToken: 'tok',
       refreshToken: 'rtok',
     });

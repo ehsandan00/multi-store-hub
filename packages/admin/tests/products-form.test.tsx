@@ -24,7 +24,7 @@ describe('ProductFormModal variable products', () => {
   beforeEach(() => {
     vi.restoreAllMocks();
     useAuthStore.setState({
-      user: { id: 'u1', email: 'admin@hub.local', role: 'ADMIN' },
+      user: { id: 'u1', username: 'admin', role: 'ADMIN' },
       accessToken: 'test-token',
       refreshToken: 'test-refresh',
     });

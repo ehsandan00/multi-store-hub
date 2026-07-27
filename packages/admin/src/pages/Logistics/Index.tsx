@@ -240,7 +240,7 @@ export function LogisticsPage() {
             </option>
             {employeesQuery.data?.map((employee) => (
               <option key={employee.id} value={employee.id}>
-                {employee.fullName} — {employee.email}
+                {employee.fullName} — {employee.username}
               </option>
             ))}
           </Select>

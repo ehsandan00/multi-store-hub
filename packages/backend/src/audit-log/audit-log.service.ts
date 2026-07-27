@@ -70,7 +70,7 @@ export class AuditLogService {
       this.prisma.auditLog.findMany({
         where,
         include: {
-          user: { select: { email: true, fullName: true } },
+          user: { select: { username: true, fullName: true } },
         },
         orderBy: { createdAt: 'desc' },
         skip: (page - 1) * pageSize,
@@ -82,7 +82,7 @@ export class AuditLogService {
       data: rows.map((r) => ({
         id: r.id,
         userId: r.userId,
-        userEmail: r.user?.email ?? null,
+        userEmail: r.user?.username ?? null,
         userFullName: r.user?.fullName ?? null,
         action: r.action,
         target: r.target,

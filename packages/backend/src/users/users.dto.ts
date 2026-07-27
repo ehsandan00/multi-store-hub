@@ -1,23 +1,31 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsEnum, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
 import { Role } from '@prisma/client';
 
 export class CreateUserDto {
-  @ApiProperty({ example: 'admin@hub.local' })
-  @IsEmail()
-  @Transform(({ value }: { value: string }) => value.toLowerCase().trim())
-  email!: string;
+  @ApiProperty({ example: 'warehouse1' })
+  @IsString()
+  @MinLength(2)
+  @MaxLength(64)
+  @Transform(({ value }: { value: string }) => value.trim().toLowerCase())
+  username!: string;
 
-  @ApiProperty({ example: 'Admin@123', minLength: 8 })
+  @ApiProperty({ example: 'Warehouse@123', minLength: 8 })
   @IsString()
   @MinLength(8)
   password!: string;
 
-  @ApiProperty({ example: 'Hub Admin' })
+  @ApiProperty({ example: 'Warehouse Staff' })
   @IsString()
   @MinLength(1)
   fullName!: string;
+
+  @ApiProperty({ required: false, example: 'staff@shop.ir' })
+  @IsOptional()
+  @IsEmail()
+  @Transform(({ value }: { value?: string }) => value?.trim().toLowerCase() || undefined)
+  email?: string;
 
   @ApiProperty({ enum: Role, default: Role.VIEWER })
   @IsEnum(Role)

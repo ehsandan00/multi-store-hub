@@ -13,7 +13,7 @@ vi.mock('../src/lib/product-scan', () => ({
 }));
 
 vi.mock('../src/lib/auth-store', () => ({
-  useAuthStore: () => ({ user: { role: 'ADMIN', email: 'admin@hub.local' } }),
+  useAuthStore: () => ({ user: { role: 'ADMIN', username: 'admin' } }),
 }));
 
 vi.mock('../src/lib/toast', () => ({

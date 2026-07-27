@@ -6,7 +6,7 @@ export type ProductType = 'SIMPLE' | 'VARIABLE' | 'VARIATION';
 
 export interface AuthenticatedUser {
   id: string;
-  email: string;
+  username: string;
   role: Role;
 }
 
@@ -19,7 +19,8 @@ export interface LoginResult {
 
 export interface SafeUser {
   id: string;
-  email: string;
+  username: string;
+  email: string | null;
   fullName: string;
   role: Role;
   isActive: boolean;
@@ -170,9 +171,10 @@ export interface TestConnectionResult {
 }
 
 export interface CreateUserPayload {
-  email: string;
+  username: string;
   password: string;
   fullName: string;
+  email?: string;
   role?: Role;
 }
 
@@ -257,7 +259,7 @@ export interface ImportJob {
   createdAt: string;
   startedAt: string | null;
   finishedAt: string | null;
-  user?: { email: string; fullName: string } | null;
+  user?: { username: string; fullName: string } | null;
 }
 
 export interface PaginatedImportJobs {
@@ -455,7 +457,7 @@ export type LogisticsOrderStatus = 'SENT' | 'NEED_PRODUCT' | 'CANCELED';
 export interface LogisticsEmployee {
   id: string;
   fullName: string;
-  email: string;
+  username: string;
   role: Role;
 }
 
@@ -482,8 +484,8 @@ export interface LogisticsOrderRow {
   updatedAt: string;
   itemCount: number;
   items: LogisticsOrderItemRow[];
-  createdBy?: { id: string; fullName: string; email: string } | null;
-  employee?: { id: string; fullName: string; email: string; role: Role } | null;
+  createdBy?: { id: string; fullName: string; username: string } | null;
+  employee?: { id: string; fullName: string; username: string; role: Role } | null;
 }
 
 export interface PaginatedLogisticsOrders {

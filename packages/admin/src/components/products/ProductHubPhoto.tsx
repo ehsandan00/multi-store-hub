@@ -28,7 +28,8 @@ export function ProductHubPhoto({
   const { t } = useTranslation();
   const toast = useToast();
   const qc = useQueryClient();
-  const fileRef = useRef<HTMLInputElement>(null);
+  const uploadRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [localHasPhoto, setLocalHasPhoto] = useState(hasHubPhoto);
   const isPendingMode = !productId && !!onPendingFileChange;
@@ -148,7 +149,17 @@ export function ProductHubPhoto({
       {canEdit && (
         <div className="flex flex-wrap gap-2">
           <input
-            ref={fileRef}
+            ref={uploadRef}
+            type="file"
+            accept="image/*"
+            className="hidden"
+            onChange={(e) => {
+              void handleFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={cameraRef}
             type="file"
             accept="image/*"
             capture="environment"
@@ -163,7 +174,16 @@ export function ProductHubPhoto({
             size="sm"
             variant="secondary"
             loading={uploadMut.isPending}
-            onClick={() => fileRef.current?.click()}
+            onClick={() => uploadRef.current?.click()}
+          >
+            {t('products.uploadPhoto')}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            variant="secondary"
+            loading={uploadMut.isPending}
+            onClick={() => cameraRef.current?.click()}
           >
             {showPhoto ? t('products.retakePhoto') : t('products.takePhoto')}
           </Button>

@@ -24,8 +24,10 @@ export class AuthService {
     private readonly config: ConfigService<Environment, true>,
   ) {}
 
-  async login(email: string, password: string): Promise<LoginResult> {
-    const user = await this.prisma.user.findUnique({ where: { email: email.toLowerCase() } });
+  async login(username: string, password: string): Promise<LoginResult> {
+    const user = await this.prisma.user.findUnique({
+      where: { username: username.toLowerCase() },
+    });
     if (!user || !user.isActive) {
       throw new UnauthorizedException('Invalid credentials');
     }
@@ -33,16 +35,12 @@ export class AuthService {
     if (!ok) {
       throw new UnauthorizedException('Invalid credentials');
     }
-    return this.issueTokens(user.id, user.email, user.role);
+    return this.issueTokens(user.id, user.username, user.role);
   }
 
   async refresh(token: string): Promise<LoginResult> {
     let payload: JwtPayload;
     try {
-      // The refresh token is signed with JWT_REFRESH_SECRET (separate from the
-      // access-token secret), so it must be verified with that same secret —
-      // the JwtModule's default secret is the access secret and would reject
-      // every refresh token.
       payload = await this.jwt.verifyAsync<JwtPayload>(token, {
         secret: this.config.get('JWT_REFRESH_SECRET', { infer: true }),
       });
@@ -56,13 +54,13 @@ export class AuthService {
     if (!user || !user.isActive) {
       throw new UnauthorizedException('User not found or inactive');
     }
-    return this.issueTokens(user.id, user.email, user.role);
+    return this.issueTokens(user.id, user.username, user.role);
   }
 
   async me(userId: string): Promise<AuthenticatedUser> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException('User not found');
-    return { id: user.id, email: user.email, role: user.role };
+    return { id: user.id, username: user.username, role: user.role };
   }
 
   async setPassword(userId: string, newPassword: string): Promise<void> {
@@ -73,24 +71,23 @@ export class AuthService {
     await this.prisma.user.update({ where: { id: userId }, data: { passwordHash } });
   }
 
-  private async issueTokens(userId: string, email: string, role: Role): Promise<LoginResult> {
+  private async issueTokens(userId: string, username: string, role: Role): Promise<LoginResult> {
     const accessTtl = this.config.get('JWT_ACCESS_TTL', { infer: true }) ?? '15m';
     const refreshTtl = this.config.get('JWT_REFRESH_TTL', { infer: true }) ?? '7d';
 
     const accessPayload: Omit<JwtPayload, 'iat' | 'exp'> = {
       sub: userId,
-      email,
+      username,
       role,
       type: 'access',
     };
     const refreshPayload: Omit<JwtPayload, 'iat' | 'exp'> = {
       sub: userId,
-      email,
+      username,
       role,
       type: 'refresh',
     };
 
-    // refresh secret is separate from access secret (different verifier):
     const accessToken = await this.jwt.signAsync(accessPayload, {
       secret: this.config.get('JWT_ACCESS_SECRET', { infer: true }),
       expiresIn: accessTtl,
@@ -100,6 +97,6 @@ export class AuthService {
       expiresIn: refreshTtl,
     });
 
-    return { user: { id: userId, email, role }, accessToken, refreshToken, expiresIn: accessTtl };
+    return { user: { id: userId, username, role }, accessToken, refreshToken, expiresIn: accessTtl };
   }
 }

@@ -60,7 +60,7 @@ export function UsersPage() {
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
                 <p className="truncate font-semibold text-slate-900">{u.fullName}</p>
-                <p className="mt-0.5 truncate text-xs text-slate-500">{u.email}</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500">{u.username}</p>
               </div>
               <Badge tone={ROLE_TONE[u.role]}>{t(`roles.${u.role}`)}</Badge>
             </div>
@@ -92,7 +92,7 @@ export function UsersPage() {
           <thead>
             <tr>
               <th>{t('users.name')}</th>
-              <th>{t('users.email')}</th>
+              <th>{t('users.username')}</th>
               <th>{t('users.role')}</th>
               <th>{t('users.status')}</th>
               <th>{t('users.created')}</th>
@@ -110,7 +110,7 @@ export function UsersPage() {
             {listQ.data?.map((u) => (
               <tr key={u.id}>
                 <td className="font-medium text-slate-900">{u.fullName}</td>
-                <td className="text-slate-600">{u.email}</td>
+                <td className="text-slate-600">{u.username}</td>
                 <td>
                   <Badge tone={ROLE_TONE[u.role]}>{t(`roles.${u.role}`)}</Badge>
                 </td>
@@ -169,6 +169,7 @@ function UserFormModal({ open, onClose, initial }: FormProps) {
   const toast = useToast();
   const qc = useQueryClient();
 
+  const [username, setUsername] = useState(initial?.username ?? '');
   const [email, setEmail] = useState(initial?.email ?? '');
   const [password, setPassword] = useState('');
   const [fullName, setFullName] = useState(initial?.fullName ?? '');
@@ -210,7 +211,7 @@ function UserFormModal({ open, onClose, initial }: FormProps) {
 
   function validate(): boolean {
     const e: Record<string, string> = {};
-    if (!email.trim()) e.email = t('users.validation.emailRequired');
+    if (!username.trim()) e.username = t('users.validation.usernameRequired');
     if (!isEdit && !password.trim()) e.password = t('users.validation.passwordRequired');
     if (!fullName.trim()) e.fullName = t('users.validation.fullNameRequired');
     setErrors(e);
@@ -226,7 +227,13 @@ function UserFormModal({ open, onClose, initial }: FormProps) {
         p: { fullName: fullName.trim(), role, isActive },
       });
     } else {
-      createMut.mutate({ email: email.trim().toLowerCase(), password, fullName: fullName.trim(), role });
+      createMut.mutate({
+        username: username.trim().toLowerCase(),
+        password,
+        fullName: fullName.trim(),
+        email: email.trim() || undefined,
+        role,
+      });
     }
   }
 
@@ -259,16 +266,27 @@ function UserFormModal({ open, onClose, initial }: FormProps) {
           error={errors.fullName}
         />
         <Input
-          id="email"
-          label={t('users.email')}
-          type="email"
+          id="username"
+          label={t('users.username')}
+          type="text"
           required
           disabled={isEdit}
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
-          error={errors.email}
-          hint={isEdit ? t('users.emailHint') : undefined}
+          autoCapitalize="none"
+          autoCorrect="off"
+          value={username}
+          onChange={(e) => setUsername(e.target.value)}
+          error={errors.username}
+          hint={isEdit ? t('users.usernameHint') : undefined}
         />
+        {!isEdit && (
+          <Input
+            id="email"
+            label={t('users.emailOptional')}
+            type="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+          />
+        )}
         {!isEdit && (
           <Input
             id="password"
@@ -395,7 +413,7 @@ function UserLogModal({
         </Button>
       }
     >
-      <p className="mb-4 text-sm text-slate-500">{user.email}</p>
+      <p className="mb-4 text-sm text-slate-500">{user.username}</p>
       <div className="table-wrap max-h-[420px] overflow-y-auto">
         <table className="table">
           <thead>

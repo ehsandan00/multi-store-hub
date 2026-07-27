@@ -37,7 +37,7 @@ describe('ProtectedRoute role guard', () => {
 
   it('renders content for an authenticated user with a permitted role', () => {
     useAuthStore.setState({
-      user: { id: 'u1', email: 'a@b.c', role: 'ADMIN' },
+      user: { id: 'u1', username: 'admin', role: 'ADMIN' },
       accessToken: 'tok',
       refreshToken: 'rtok',
     });
@@ -47,7 +47,7 @@ describe('ProtectedRoute role guard', () => {
 
   it('redirects to /403 when the role is not permitted', () => {
     useAuthStore.setState({
-      user: { id: 'u2', email: 'v@b.c', role: 'VIEWER' },
+      user: { id: 'u2', username: 'viewer', role: 'VIEWER' },
       accessToken: 'tok',
       refreshToken: 'rtok',
     });
