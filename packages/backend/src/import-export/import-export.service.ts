@@ -23,6 +23,7 @@ import {
   IMPORT_MAX_ROWS,
   IMPORT_PREVIEW_ROW_SAMPLE,
 } from './import-export.types';
+import { normalizeSkuCode } from '../common/digits.util';
 
 // ─── Column header aliases (case-insensitive) ────────────────────────────────
 // Keys must include every column name the export emits (sku_master, base_price,
@@ -355,7 +356,7 @@ export class ImportExportService {
     // Fetch existing products matching the SKUs in the file (single query).
     const skuSet = new Set<string>();
     for (const r of rawRows) {
-      const sku = (r.skuMaster ?? '').trim();
+      const sku = normalizeSkuCode(r.skuMaster);
       if (sku) skuSet.add(sku);
     }
     const existing = await this.prisma.product.findMany({
@@ -689,10 +690,16 @@ export class ImportExportService {
         if (!mapping) return;
         const value = cell.value == null ? '' : cellText(cell.value);
         if (mapping.field === 'siteSku' && mapping.siteName) {
-          if (value) parsed.siteSkus![mapping.siteName] = value;
+          if (value) parsed.siteSkus![mapping.siteName] = normalizeSkuCode(value);
           return;
         }
-        (parsed as any)[mapping.field] = value;
+        const normalized =
+          mapping.field === 'skuMaster' ||
+          mapping.field === 'barcode' ||
+          mapping.field === 'parentSku'
+            ? normalizeSkuCode(value)
+            : value;
+        (parsed as any)[mapping.field] = normalized;
       });
       // Skip rows where every recognized field is empty.
       const hasAny = (parsed.skuMaster ?? '').trim() !== '' || (parsed.name ?? '').trim() !== '';
@@ -713,11 +720,11 @@ export class ImportExportService {
     const errors: ImportError[] = [];
     const seenSkus = new Set<string>();
     const skusInFile = new Set(
-      raw.map((r) => (r.skuMaster ?? '').trim()).filter(Boolean),
+      raw.map((r) => normalizeSkuCode(r.skuMaster)).filter(Boolean),
     );
 
     for (const r of raw) {
-      const sku = (r.skuMaster ?? '').trim();
+      const sku = normalizeSkuCode(r.skuMaster);
       if (!sku) {
         errors.push({ row: r.row, message: 'Missing sku_master' });
         continue;
@@ -777,7 +784,7 @@ export class ImportExportService {
       }
 
       const productType = parseProductType(r.productType);
-      const parentSku = (r.parentSku ?? '').trim() || null;
+      const parentSku = normalizeSkuCode(r.parentSku) || null;
       const variationAttributes = parseVariationAttributesText(r.variationAttributes);
       if (productType === 'VARIATION' && !parentSku) {
         errors.push({ row: r.row, sku, message: 'parent_sku is required for variation products' });
@@ -801,13 +808,17 @@ export class ImportExportService {
         totalStock: totalStock ?? undefined,
         lowStockThreshold: lowStockThreshold ?? undefined,
         expiryDate: expiry,
-        barcode: r.barcode ? r.barcode.trim() : undefined,
+        barcode: r.barcode ? normalizeSkuCode(r.barcode) : undefined,
         imageUrl: r.imageUrl ? r.imageUrl.trim() : undefined,
         description: r.description ? r.description.trim() : undefined,
         productType,
         parentSku,
         variationAttributes,
-        siteSkus: r.siteSkus && Object.keys(r.siteSkus).length ? r.siteSkus : undefined,
+        siteSkus: r.siteSkus && Object.keys(r.siteSkus).length
+          ? Object.fromEntries(
+              Object.entries(r.siteSkus).map(([site, sku]) => [site, normalizeSkuCode(sku)]),
+            )
+          : undefined,
         action,
         productId: existingId,
       });

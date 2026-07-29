@@ -1,3 +1,5 @@
+import { normalizeSkuCode } from './digits';
+
 /** Apply a scanned barcode/QR to product form fields. */
 export function applyScannedBarcode(
   code: string,
@@ -7,7 +9,7 @@ export function applyScannedBarcode(
     currentSku?: string;
   },
 ): void {
-  const trimmed = code.trim();
+  const trimmed = normalizeSkuCode(code);
   if (!trimmed) return;
   opts.setBarcode(trimmed);
   if (!opts.currentSku?.trim()) {

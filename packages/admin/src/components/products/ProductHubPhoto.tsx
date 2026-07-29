@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { productsApi, toApiError } from '../../lib/api';
 import { useToast } from '../../lib/toast';
 import { compressImageForUpload } from '../../lib/image';
+import { hubPhotoQueryKey, useHubPhotoUrl } from '../../lib/hub-photo';
 import { Button } from '../ui/Button';
 import { Spinner } from '../ui/Spinner';
 
@@ -30,47 +31,38 @@ export function ProductHubPhoto({
   const qc = useQueryClient();
   const uploadRef = useRef<HTMLInputElement>(null);
   const cameraRef = useRef<HTMLInputElement>(null);
-  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [pendingPreviewUrl, setPendingPreviewUrl] = useState<string | null>(null);
   const [localHasPhoto, setLocalHasPhoto] = useState(hasHubPhoto);
+  const [imgFailed, setImgFailed] = useState(false);
   const isPendingMode = !productId && !!onPendingFileChange;
+
+  const {
+    url: savedPhotoUrl,
+    loading: savedPhotoLoading,
+    retry: retrySavedPhoto,
+  } = useHubPhotoUrl(productId, !isPendingMode && localHasPhoto);
 
   useEffect(() => {
     setLocalHasPhoto(hasHubPhoto);
   }, [hasHubPhoto]);
 
   useEffect(() => {
-    if (isPendingMode) {
-      if (!pendingFile) {
-        setPreviewUrl(null);
-        return;
-      }
-      const url = URL.createObjectURL(pendingFile);
-      setPreviewUrl(url);
-      setLocalHasPhoto(true);
-      return () => URL.revokeObjectURL(url);
-    }
+    setImgFailed(false);
+  }, [savedPhotoUrl, pendingPreviewUrl, productId]);
 
-    if (!localHasPhoto || !productId) {
-      setPreviewUrl(null);
+  useEffect(() => {
+    if (!isPendingMode) return;
+    if (!pendingFile) {
+      setPendingPreviewUrl(null);
       return;
     }
-    let active = true;
-    let objectUrl: string | null = null;
-    productsApi
-      .hubPhotoBlob(productId)
-      .then((blob) => {
-        if (!active) return;
-        objectUrl = URL.createObjectURL(blob);
-        setPreviewUrl(objectUrl);
-      })
-      .catch(() => {
-        if (active) setPreviewUrl(null);
-      });
-    return () => {
-      active = false;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
-    };
-  }, [productId, localHasPhoto, isPendingMode, pendingFile]);
+    const url = URL.createObjectURL(pendingFile);
+    setPendingPreviewUrl(url);
+    setLocalHasPhoto(true);
+    return () => URL.revokeObjectURL(url);
+  }, [isPendingMode, pendingFile]);
+
+  const previewUrl = isPendingMode ? pendingPreviewUrl : savedPhotoUrl;
 
   const uploadMut = useMutation({
     mutationFn: (file: File) => productsApi.uploadHubPhoto(productId!, file),
@@ -78,7 +70,10 @@ export function ProductHubPhoto({
       toast.success(t('products.hubPhotoSaved'));
       setLocalHasPhoto(true);
       qc.invalidateQueries({ queryKey: ['products'] });
-      if (productId) qc.invalidateQueries({ queryKey: ['products', productId] });
+      if (productId) {
+        qc.invalidateQueries({ queryKey: ['products', productId] });
+        qc.invalidateQueries({ queryKey: hubPhotoQueryKey(productId) });
+      }
     },
     onError: (err) => toast.error(t('products.hubPhotoFailed'), toApiError(err).message),
   });
@@ -89,7 +84,10 @@ export function ProductHubPhoto({
       toast.success(t('products.hubPhotoRemoved'));
       setLocalHasPhoto(false);
       qc.invalidateQueries({ queryKey: ['products'] });
-      if (productId) qc.invalidateQueries({ queryKey: ['products', productId] });
+      if (productId) {
+        qc.invalidateQueries({ queryKey: ['products', productId] });
+        qc.removeQueries({ queryKey: hubPhotoQueryKey(productId) });
+      }
     },
     onError: (err) => toast.error(t('products.hubPhotoRemoveFailed'), toApiError(err).message),
   });
@@ -123,7 +121,7 @@ export function ProductHubPhoto({
   const boxClass =
     size === 'sm' ? 'h-12 w-12 rounded-md' : 'h-36 w-full max-w-xs rounded-lg sm:h-40';
 
-  const busy = uploadMut.isPending || removeMut.isPending;
+  const busy = uploadMut.isPending || removeMut.isPending || savedPhotoLoading;
   const showPhoto = localHasPhoto || !!previewUrl;
 
   return (
@@ -133,11 +131,31 @@ export function ProductHubPhoto({
       </p>
       <p className="text-xs text-slate-500">{t('products.hubPhotoHint')}</p>
       <div className={`relative overflow-hidden border border-slate-200 bg-slate-50 ${boxClass}`}>
-        {previewUrl ? (
-          <img src={previewUrl} alt="" className="h-full w-full object-cover" />
+        {previewUrl && !imgFailed ? (
+          <img
+            src={previewUrl}
+            alt=""
+            className="h-full w-full object-cover"
+            onError={() => {
+              setImgFailed(true);
+              if (!isPendingMode) void retrySavedPhoto();
+            }}
+          />
         ) : (
-          <div className="flex h-full w-full items-center justify-center text-2xl text-slate-300">
-            📷
+          <div className="flex h-full w-full flex-col items-center justify-center gap-1 text-slate-300">
+            <span className="text-2xl">📷</span>
+            {!isPendingMode && localHasPhoto && imgFailed && (
+              <button
+                type="button"
+                className="text-xs text-brand-600 hover:underline"
+                onClick={() => {
+                  setImgFailed(false);
+                  void retrySavedPhoto();
+                }}
+              >
+                {t('products.reloadPhoto')}
+              </button>
+            )}
           </div>
         )}
         {busy && (

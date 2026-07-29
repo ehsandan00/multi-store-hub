@@ -1,6 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { ProductType } from '@prisma/client';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
@@ -17,6 +17,11 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
+import { normalizeSkuCode } from '../common/digits.util';
+
+function toSkuCode({ value }: { value: unknown }): unknown {
+  return typeof value === 'string' ? normalizeSkuCode(value) : value;
+}
 
 export class ExpiryBatchInputDto {
   @ApiPropertyOptional()
@@ -38,6 +43,7 @@ export class ExpiryBatchInputDto {
 
 export class CreateProductDto {
   @ApiProperty({ example: 'SKU-0001' })
+  @Transform(toSkuCode)
   @IsString()
   @IsNotEmpty()
   @MaxLength(100)
@@ -115,6 +121,7 @@ export class CreateProductDto {
   imageUrl?: string;
 
   @ApiPropertyOptional()
+  @Transform(toSkuCode)
   @IsString()
   @IsOptional()
   barcode?: string;
@@ -173,6 +180,7 @@ export class UpdateProductDto {
   imageUrl?: string | null;
 
   @ApiPropertyOptional()
+  @Transform(toSkuCode)
   @IsString()
   @IsOptional()
   barcode?: string | null;
@@ -248,6 +256,7 @@ export class ListProductsQuery {
 
 export class LookupProductQuery {
   @ApiProperty({ description: 'Barcode or SKU to look up' })
+  @Transform(toSkuCode)
   @IsString()
   @IsNotEmpty()
   code!: string;

@@ -10,6 +10,7 @@ import ExcelJS from 'exceljs';
 import * as fuzzball from 'fuzzball';
 import { PrismaService } from '../prisma/prisma.service';
 import { ClaudeMatcherService, scoreSiteTitleAgainstCatalog } from './claude-matcher.service';
+import { normalizeSkuCode } from '../common/digits.util';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import type { Environment } from '../config/env.validation';
 import {
@@ -611,7 +612,7 @@ export class MatchingService {
       rows.push({
         row: rowNumber,
         siteTitle: title,
-        siteSku: colMap.sku ? this.cellStr(row, colMap.sku) : undefined,
+        siteSku: colMap.sku ? normalizeSkuCode(this.cellStr(row, colMap.sku)) : undefined,
         siteProductId: colMap.id ? this.cellStr(row, colMap.id) : undefined,
       });
     });
@@ -632,7 +633,7 @@ export class MatchingService {
       rows.push({
         row: i + 1,
         siteTitle: title,
-        siteSku: colMap.sku !== undefined ? cols[colMap.sku]?.trim() : undefined,
+        siteSku: colMap.sku !== undefined ? normalizeSkuCode(cols[colMap.sku] ?? '') : undefined,
         siteProductId: colMap.id !== undefined ? cols[colMap.id]?.trim() : undefined,
       });
     }

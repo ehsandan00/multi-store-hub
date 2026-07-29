@@ -12,6 +12,7 @@ import { ProductExpiryEditor } from '../../components/products/ProductExpiryEdit
 import { BarcodeScannerModal } from '../../components/products/BarcodeScannerModal';
 import { ParentProductPicker } from '../../components/products/ParentProductPicker';
 import { applyScannedBarcode } from '../../lib/barcode';
+import { normalizeSkuCode } from '../../lib/digits';
 import { pickOcrSearchQueries } from '../../lib/ocr';
 import type { ScanSource } from '../../lib/product-scan';
 import {
@@ -199,7 +200,7 @@ export function ProductFormModal({ open, onClose, initial, prefill }: Props) {
       : null;
 
     return {
-      skuMaster: form.skuMaster.trim(),
+      skuMaster: normalizeSkuCode(form.skuMaster),
       name: form.name.trim(),
       description: normalize(form.description),
       category: normalize(form.category),
@@ -208,7 +209,7 @@ export function ProductFormModal({ open, onClose, initial, prefill }: Props) {
       totalStock: isVariable ? form.totalStock ?? 0 : form.totalStock,
       lowStockThreshold: form.lowStockThreshold,
       imageUrl: normalize(form.imageUrl),
-      barcode: normalize(form.barcode),
+      barcode: form.barcode ? normalizeSkuCode(form.barcode) : undefined,
       productType,
       parentId: isVariation ? form.parentId : null,
       variationAttributes,
@@ -344,7 +345,7 @@ export function ProductFormModal({ open, onClose, initial, prefill }: Props) {
               required
               disabled={isEdit}
               value={form.skuMaster}
-              onChange={(e) => setFormField('skuMaster', e.target.value)}
+              onChange={(e) => setFormField('skuMaster', normalizeSkuCode(e.target.value))}
               error={errors.skuMaster}
               hint={isEdit ? t('products.skuHintEdit') : t('products.skuHintNew')}
             />
@@ -377,7 +378,7 @@ export function ProductFormModal({ open, onClose, initial, prefill }: Props) {
               id="barcode"
               label={t('products.barcode')}
               value={form.barcode ?? ''}
-              onChange={(e) => setFormField('barcode', e.target.value)}
+              onChange={(e) => setFormField('barcode', normalizeSkuCode(e.target.value))}
             />
           </div>
           <div className="sm:col-span-2 flex flex-wrap gap-2">

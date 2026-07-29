@@ -63,6 +63,7 @@ import type {
   EnqueueCustomerPullResult,
 } from './types';
 import { useAuthStore } from './auth-store';
+import { normalizeSkuCode } from './digits';
 
 // In dev, call the NestJS API directly (CORS_ORIGIN in backend .env must include
 // the admin origin). On a phone/LAN test, use the same host as the admin page.
@@ -194,8 +195,21 @@ export const productsApi = {
   update: (id: string, p: UpdateProductPayload) =>
     api.patch<ProductRow>(`/products/${id}`, p).then((r) => normalizeProduct(r.data)),
   remove: (id: string) => api.delete(`/products/${id}`).then((r) => r.data),
-  hubPhotoBlob: (id: string) =>
-    api.get<Blob>(`/products/${id}/hub-photo`, { responseType: 'blob' }).then((r) => r.data),
+  hubPhotoBlob: async (id: string) => {
+    const r = await api.get<Blob>(`/products/${id}/hub-photo`, { responseType: 'blob' });
+    const blob = r.data;
+    if (blob.type.includes('json')) {
+      const text = await blob.text();
+      try {
+        const err = JSON.parse(text) as { message?: string };
+        throw new Error(err.message ?? 'Hub photo unavailable');
+      } catch (e) {
+        if (e instanceof Error && e.message !== 'Hub photo unavailable') throw e;
+        throw new Error('Hub photo unavailable');
+      }
+    }
+    return blob;
+  },
   uploadHubPhoto: (id: string, file: File) => {
     const form = new FormData();
     form.append('photo', file);
@@ -209,7 +223,7 @@ export const productsApi = {
     api.delete<ProductRow>(`/products/${id}/hub-photo`).then((r) => normalizeProduct(r.data)),
   lookup: (code: string) =>
     api
-      .get<ProductRow>('/products/lookup', { params: { code } })
+      .get<ProductRow>('/products/lookup', { params: { code: normalizeSkuCode(code) } })
       .then((r) => normalizeProduct(r.data)),
 };
 

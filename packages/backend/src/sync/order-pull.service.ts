@@ -5,6 +5,7 @@ import { InjectQueue } from '@nestjs/bullmq';
 import { PrismaService } from '../prisma/prisma.service';
 import { WooCommerceClient } from './woocommerce-client';
 import { HttpProxyError } from '../http-proxy/http-proxy.error';
+import { normalizeSkuCode } from '../common/digits.util';
 import type { AuthenticatedUser } from '../auth/auth.types';
 import type {
   OrderPullItemError,
@@ -355,7 +356,9 @@ export class OrderPullService {
   ): Promise<void> {
     if (items.length === 0) return;
     // Resolve all SKUs in one pass to link line items to hub products.
-    const skus = items.map((i) => i.sku).filter((s): s is string => !!s && s.length > 0);
+    const skus = items
+      .map((i) => (i.sku ? normalizeSkuCode(i.sku) : ''))
+      .filter((s): s is string => s.length > 0);
     const productBySku = new Map<string, string>();
     if (skus.length > 0) {
       const products = await tx.product.findMany({
@@ -366,7 +369,8 @@ export class OrderPullService {
     }
 
     for (const item of items) {
-      const productId = item.sku ? (productBySku.get(item.sku) ?? null) : null;
+      const normalizedSku = item.sku ? normalizeSkuCode(item.sku) : null;
+      const productId = normalizedSku ? (productBySku.get(normalizedSku) ?? null) : null;
       await tx.orderItem.create({
         data: {
           orderId,

@@ -11,6 +11,7 @@ import type {
   ListProductsQuery,
   UpdateProductDto,
 } from './products.dto';
+import { normalizeSkuCode } from '../common/digits.util';
 
 export interface ProductExpiryBatchRow {
   id: string;
@@ -427,7 +428,7 @@ export class ProductsService {
   }
 
   async lookupByCode(code: string): Promise<ProductRow | null> {
-    const trimmed = code.trim();
+    const trimmed = normalizeSkuCode(code);
     if (!trimmed) return null;
     const p = await this.prisma.product.findFirst({
       where: {
