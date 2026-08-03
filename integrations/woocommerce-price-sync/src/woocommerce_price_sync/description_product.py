@@ -824,14 +824,17 @@ def read_catalog_products(path: str | Path) -> list[ProductFacts]:
         seen: set[str] = set()
         for row in rows[1:]:
             title = _pick(row, headers, {"نام کالا", "title"})
-            if not title or title in seen:
+            if not title:
                 continue
             attr_name = _pick(row, headers, {"تنوع", "attribute_name"})
             attr_value = _pick(row, headers, {"مقدار تنوع", "attribute_value"})
             if attr_name and attr_value:
                 continue
             code = _pick(row, headers, {"کد کالا", "code"})
-            seen.add(title)
+            dedupe_key = code or title
+            if dedupe_key in seen:
+                continue
+            seen.add(dedupe_key)
             products.append(ProductFacts(title=title, code=code))
         return products
     finally:
@@ -847,6 +850,10 @@ def _pick(row: tuple[Any, ...], headers: dict[str, int], aliases: set[str]) -> s
         if value:
             return value
     return ""
+
+
+def _description_key(item: ProductDescription) -> str:
+    return item.code or item.title
 
 
 def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
@@ -869,7 +876,7 @@ def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
                     continue
                 code = _pick(row, headers, {"sku", "code"})
                 full_desc = _pick(row, headers, {"full_description"})
-                results[title] = ProductDescription(
+                item = ProductDescription(
                     woo_product_id=None,
                     code=code,
                     title=title,
@@ -883,6 +890,7 @@ def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
                     notes="",
                     full_description=full_desc,
                 )
+                results[_description_key(item)] = item
             else:
                 title = _pick(row, headers, {"title"})
                 if not title:
@@ -902,7 +910,7 @@ def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
                 )
                 if not desc.full_description:
                     desc.full_description = desc.ensure_full_description()
-                results[title] = desc
+                results[_description_key(desc)] = desc
         return results
     finally:
         workbook.close()
@@ -985,8 +993,8 @@ def merge_descriptions(
 ) -> list[ProductDescription]:
     merged = dict(existing)
     for item in new_items:
-        merged[item.title] = item
-    return sorted(merged.values(), key=lambda row: _slug_words(row.title))
+        merged[_description_key(item)] = item
+    return sorted(merged.values(), key=lambda row: (_slug_words(row.code), _slug_words(row.title)))
 
 
 def default_paths(base_dir: Path | None = None) -> tuple[Path, Path, Path]:
@@ -1024,11 +1032,18 @@ def load_pending_products(
             if descriptions_report.is_file()
             else {}
         )
-        products = [product for product in products if product.title not in existing]
-
+        products = [
+            product
+            for product in products
+            if _description_key_from_facts(product) not in existing
+        ]
     if limit is not None and not all_products:
         products = products[:limit]
     return products
+
+
+def _description_key_from_facts(product: ProductFacts) -> str:
+    return product.code or product.title
 
 
 def build_parser() -> argparse.ArgumentParser:
