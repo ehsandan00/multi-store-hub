@@ -24,6 +24,13 @@ DESCRIPTION_HEADERS = [
     "notes",
 ]
 
+SIMPLE_REPORT_HEADERS = [
+    "sku",
+    "product_name",
+    "short_description",
+    "full_description",
+]
+
 SYNC_RESULT_HEADERS = {
     "woo_product_id",
     "title",
@@ -67,6 +74,7 @@ class ProductDescription:
     table_html: str
     faq_html: str
     seo_title: str
+    full_description: str = ""
     status: str = "generated"
     notes: str = ""
 
@@ -387,24 +395,61 @@ def build_infographic_html(facts: ProductFacts) -> str:
 </html>"""
 
 
+def _is_supplement(facts: ProductFacts) -> bool:
+    supplement_markers = ("مکمل", "ویتامین", "قرص", "کپسول", "tablet", "capsule")
+    blob = " ".join(
+        filter(
+            None,
+            [facts.product_type, facts.form, facts.title, facts.category_hint],
+        )
+    ).casefold()
+    return any(marker in blob for marker in supplement_markers)
+
+
+def _spec_table_rows(facts: ProductFacts) -> list[tuple[str, str, str]]:
+    rows: list[tuple[str, str, str]] = []
+    base_specs = [
+        ("نام محصول", facts.title, ""),
+        ("برند", facts.brand, ""),
+        ("نوع", facts.product_type, ""),
+        ("فرم", facts.form, ""),
+        ("حجم/تعداد", facts.volume or facts.count, ""),
+        ("کاربرد اصلی", "، ".join(facts.main_uses[:3]), ""),
+        ("مناسب برای", "، ".join(facts.suitable_for[:3]), ""),
+        ("نکات احتیاط", "؛ ".join(facts.cautions[:2]), ""),
+    ]
+    for label, value, note in base_specs:
+        if value:
+            rows.append((label, value, note))
+
+    if facts.ingredients:
+        for name, amount, nrv in facts.ingredients[:8]:
+            rows.append((name, amount, nrv))
+    elif facts.benefits:
+        for title, body in facts.benefits[:4]:
+            rows.append(("مزیت", title, body))
+
+    if facts.usage_steps:
+        rows.append(("روش استفاده", " → ".join(facts.usage_steps[:3]), ""))
+    return rows
+
+
 def build_table_html(facts: ProductFacts) -> str:
+    supplement = _is_supplement(facts)
+    if supplement:
+        headers = ("ترکیب / ماده", "مقدار", "درصد نیاز روزانه")
+    else:
+        headers = ("مشخصه", "جزئیات", "توضیح")
+
     rows = ""
-    for name, amount, nrv in facts.ingredients:
+    for col1, col2, col3 in _spec_table_rows(facts):
         rows += (
             "<tr>"
-            f"<td>{_escape_html(name)}</td>"
-            f"<td>{_escape_html(amount)}</td>"
-            f"<td>{_escape_html(nrv)}</td>"
+            f"<td>{_escape_html(col1)}</td>"
+            f"<td>{_escape_html(col2)}</td>"
+            f"<td>{_escape_html(col3)}</td>"
             "</tr>"
         )
-    if not rows:
-        for label, value in facts.quick_facts:
-            rows += (
-                "<tr>"
-                f"<td>{_escape_html(label)}</td>"
-                f"<td colspan=\"2\">{_escape_html(value)}</td>"
-                "</tr>"
-            )
     return f"""<!DOCTYPE html>
 <html lang="fa" dir="rtl">
 <head>
@@ -484,9 +529,9 @@ def build_table_html(facts: ProductFacts) -> str:
       <table class="rose-table">
         <thead>
           <tr>
-            <th>مشخصه / ترکیب</th>
-            <th>مقدار</th>
-            <th>درصد نیاز روزانه</th>
+            <th>{headers[0]}</th>
+            <th>{headers[1]}</th>
+            <th>{headers[2]}</th>
           </tr>
         </thead>
         <tbody>
@@ -500,9 +545,29 @@ def build_table_html(facts: ProductFacts) -> str:
 </html>"""
 
 
+def _ensure_product_faq(facts: ProductFacts) -> list[tuple[str, str]]:
+    name = facts.title
+    existing = list(facts.faq)
+    seen = {question for question, _ in existing}
+    defaults = [
+        (f"روش استفاده از {name} چگونه است؟", facts.usage_steps[0] if facts.usage_steps else "طبق دستور روی بسته‌بندی عمل کنید."),
+        (f"برند {name} چیست؟", facts.brand or "برند در عنوان یا بسته‌بندی محصول درج شده است."),
+        (f"کاربرد اصلی {name} چیست؟", "، ".join(facts.main_uses[:3]) or "مراقبت و زیبایی روزانه."),
+        (f"{name} برای چه کسانی مناسب است؟", "، ".join(facts.suitable_for[:3]) or "استفاده عمومی با رعایت نوع پوست یا نیاز فردی."),
+        (f"نکات احتیاط {name} چیست؟", "؛ ".join(facts.cautions[:2]) or "در صورت حساسیت مصرف را متوقف کنید."),
+        (f"مهم‌ترین مزیت {name} چیست؟", facts.benefits[0][1] if facts.benefits else "کیفیت و فرمول حرفه‌ای."),
+        (f"آیا {name} اصل است؟", "برای خرید اصل، از فروشگاه معتبر با ضمانت اصالت کالا خرید کنید."),
+    ]
+    for question, answer in defaults:
+        if question not in seen:
+            existing.append((question, answer))
+            seen.add(question)
+    return existing[:8]
+
+
 def build_faq_html(facts: ProductFacts) -> str:
     items = ""
-    for question, answer in facts.faq[:8]:
+    for question, answer in _ensure_product_faq(facts):
         items += (
             '<article class="faq-item">'
             f'<button class="faq-question" type="button" aria-expanded="false">'
@@ -620,6 +685,10 @@ def generate_long_description(facts: ProductFacts) -> str:
         f"{facts.title} با فرمولی متعادل و حرفه‌ای، انتخابی مناسب برای تکمیل "
         "روتین مراقبتی روزانه شماست."
     )
+    geo_line = (
+        f"خرید {facts.title} اصل از فروشگاه آنلاین معتبر در ایران، "
+        "با ارسال سریع و ضمانت اصالت کالا."
+    )
     benefit_lines = "".join(
         f"<li><strong>{_escape_html(title)}:</strong> {_escape_html(body)}</li>"
         for title, body in facts.benefits[:5]
@@ -627,24 +696,33 @@ def generate_long_description(facts: ProductFacts) -> str:
     return (
         f"<h2>{_escape_html(seo_title)}</h2>"
         f"<p>{_escape_html(intro)}</p>"
-        f"<h3>مزایای اصلی</h3><ul>{benefit_lines}</ul>"
+        f"<p>{_escape_html(geo_line)}</p>"
+        f"<h3>مزایای اسلی</h3><ul>{benefit_lines}</ul>"
         f"<h3>راهنمای استفاده</h3>"
         f"<ol>{''.join(f'<li>{_escape_html(step)}</li>' for step in facts.usage_steps[:4])}</ol>"
     )
 
 
+def build_full_description(long_html: str, table_html: str, faq_html: str) -> str:
+    return f"{long_html}\n{table_html}\n{faq_html}"
+
+
 def build_description(facts: ProductFacts) -> ProductDescription:
     seo_title = generate_seo_title(facts)
+    long_html = generate_long_description(facts)
+    table_html = build_table_html(facts)
+    faq_html = build_faq_html(facts)
     return ProductDescription(
         woo_product_id=facts.woo_product_id,
         code=facts.code,
         title=facts.title,
         short_description=generate_short_description(facts),
-        description=generate_long_description(facts),
+        description=long_html,
         infographic=build_infographic_html(facts),
-        table_html=build_table_html(facts),
-        faq_html=build_faq_html(facts),
+        table_html=table_html,
+        faq_html=faq_html,
         seo_title=seo_title,
+        full_description=build_full_description(long_html, table_html, faq_html),
     )
 
 
@@ -760,14 +838,33 @@ def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
         if not rows:
             return {}
         headers = _header_map(rows[0])
+        simple = "product_name" in headers or "sku" in headers
         results: dict[str, ProductDescription] = {}
         for row in rows[1:]:
-            title = _pick(row, headers, {"title"})
+            if simple:
+                title = _pick(row, headers, {"product_name", "title", "نام کالا"})
+                if not title:
+                    continue
+                results[title] = ProductDescription(
+                    woo_product_id=None,
+                    code=_pick(row, headers, {"sku", "code", "کد کالا"}),
+                    title=title,
+                    short_description=_pick(row, headers, {"short_description"}),
+                    description="",
+                    infographic="",
+                    table_html="",
+                    faq_html="",
+                    seo_title="",
+                    full_description=_pick(row, headers, {"full_description"}),
+                )
+                continue
+
+            title = _pick(row, headers, {"title", "product_name"})
             if not title:
                 continue
             results[title] = ProductDescription(
                 woo_product_id=_pick(row, headers, {"woo_product_id"}) or None,
-                code=_pick(row, headers, {"code"}),
+                code=_pick(row, headers, {"code", "sku"}),
                 title=title,
                 short_description=_pick(row, headers, {"short_description"}),
                 description=_pick(row, headers, {"description"}),
@@ -775,6 +872,7 @@ def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
                 table_html=_pick(row, headers, {"table_html"}),
                 faq_html=_pick(row, headers, {"faq_html"}),
                 seo_title=_pick(row, headers, {"seo_title"}),
+                full_description=_pick(row, headers, {"full_description"}),
                 status=_pick(row, headers, {"status"}) or "generated",
                 notes=_pick(row, headers, {"notes"}),
             )
@@ -783,12 +881,64 @@ def read_descriptions_report(path: str | Path) -> dict[str, ProductDescription]:
         workbook.close()
 
 
-def write_descriptions_report(
+def write_simple_descriptions_report(
     path: str | Path,
     descriptions: list[ProductDescription],
     *,
     input_path: str | Path | None = None,
 ) -> Path:
+    destination = Path(path)
+    destination.parent.mkdir(parents=True, exist_ok=True)
+
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Descriptions"
+    sheet.sheet_view.rightToLeft = True
+    sheet.freeze_panes = "A2"
+    sheet.append(SIMPLE_REPORT_HEADERS)
+    header_fill = PatternFill("solid", fgColor="D9EAF7")
+    for cell in sheet[1]:
+        cell.font = Font(bold=True)
+        cell.fill = header_fill
+
+    for item in descriptions:
+        sheet.append(
+            [
+                item.code,
+                item.title,
+                item.short_description,
+                item.full_description or build_full_description(
+                    item.description,
+                    item.table_html,
+                    item.faq_html,
+                ),
+            ]
+        )
+
+    widths = [16, 42, 40, 60]
+    for index, width in enumerate(widths, start=1):
+        sheet.column_dimensions[chr(64 + index)].width = width
+
+    if input_path:
+        summary = workbook.create_sheet("Summary")
+        summary.append(["metric", "value"])
+        summary.append(["input", str(input_path)])
+        summary.append(["output", str(destination)])
+        summary.append(["total_descriptions", len(descriptions)])
+
+    workbook.save(destination)
+    return destination
+
+
+def write_descriptions_report(
+    path: str | Path,
+    descriptions: list[ProductDescription],
+    *,
+    input_path: str | Path | None = None,
+    simple_format: bool = False,
+) -> Path:
+    if simple_format:
+        return write_simple_descriptions_report(path, descriptions, input_path=input_path)
     destination = Path(path)
     destination.parent.mkdir(parents=True, exist_ok=True)
 
@@ -854,24 +1004,49 @@ def default_paths(base_dir: Path | None = None) -> tuple[Path, Path, Path]:
     )
 
 
+def load_catalog_products(
+    catalog: Path,
+    *,
+    descriptions_report: Path | None = None,
+    force: bool = False,
+    limit: int | None = None,
+) -> list[ProductFacts]:
+    products = read_catalog_products(catalog)
+    if not force and descriptions_report and descriptions_report.is_file():
+        existing = read_descriptions_report(descriptions_report)
+        products = [product for product in products if product.title not in existing]
+    if limit is not None:
+        products = products[:limit]
+    return products
+
+
 def load_pending_products(
     *,
     sync_report: Path,
     catalog: Path,
     descriptions_report: Path,
     limit: int | None = None,
+    force: bool = False,
+    catalog_only: bool = False,
 ) -> list[ProductFacts]:
+    if catalog_only:
+        return load_catalog_products(
+            catalog,
+            descriptions_report=descriptions_report,
+            force=force,
+            limit=limit,
+        )
+
     products = read_sync_report_products(sync_report)
-    source = sync_report
     if not products and catalog.is_file():
         products = read_catalog_products(catalog)
-        source = catalog
 
-    existing = read_descriptions_report(descriptions_report) if descriptions_report.is_file() else {}
-    pending = [product for product in products if product.title not in existing]
+    if not force:
+        existing = read_descriptions_report(descriptions_report) if descriptions_report.is_file() else {}
+        products = [product for product in products if product.title not in existing]
     if limit is not None:
-        pending = pending[:limit]
-    return pending
+        products = products[:limit]
+    return products
 
 
 def build_parser() -> argparse.ArgumentParser:

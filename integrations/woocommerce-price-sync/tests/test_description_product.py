@@ -26,12 +26,16 @@ def test_build_description_contains_sections(tmp_path):
     assert "faq-lilac-block" in result.faq_html
     assert result.short_description.count("<p>") == 2
     assert result.seo_title
+    assert "مزایای اسلی" in result.description
+    assert "rose-table-block" in result.full_description
+    assert "faq-lilac-block" in result.full_description
 
 
 def test_generate_description_for_product():
     item = generate_description_for_product(
         "A Z مولتی ویتامین بالای 50 سال بانوان",
         code="34376",
+        web_research=False,
     )
     assert item.title.startswith("A Z")
     assert "EuRho Vital" in item.infographic or "مولتی" in item.description

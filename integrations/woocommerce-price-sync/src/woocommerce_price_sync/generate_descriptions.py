@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import argparse
 import re
+import sys
 from pathlib import Path
 
 from .description_product import (
@@ -9,11 +11,11 @@ from .description_product import (
     build_description,
     default_paths,
     load_pending_products,
-    merge_descriptions,
-    read_descriptions_report,
+    read_catalog_products,
     write_descriptions_report,
 )
 from .description_product_data import PRODUCT_FACTS, get_facts_for_product
+from .web_research import enrich_facts_from_research, search_product
 
 
 CATEGORY_HINTS: list[tuple[re.Pattern[str], str, str]] = [
@@ -161,15 +163,37 @@ def build_fallback_facts(title: str, code: str = "", woo_product_id: str | int |
     )
 
 
-def generate_description_for_product(
+def resolve_facts(
     title: str,
     code: str = "",
     woo_product_id: str | int | None = None,
-) -> ProductDescription:
+    *,
+    web_research: bool = True,
+) -> ProductFacts:
     if title in PRODUCT_FACTS:
         facts = get_facts_for_product(title, code=code, woo_product_id=woo_product_id)
     else:
         facts = build_fallback_facts(title, code=code, woo_product_id=woo_product_id)
+
+    if web_research and title not in PRODUCT_FACTS:
+        research = search_product(title, brand=facts.brand)
+        facts = enrich_facts_from_research(facts, research)
+    return facts
+
+
+def generate_description_for_product(
+    title: str,
+    code: str = "",
+    woo_product_id: str | int | None = None,
+    *,
+    web_research: bool = True,
+) -> ProductDescription:
+    facts = resolve_facts(
+        title,
+        code=code,
+        woo_product_id=woo_product_id,
+        web_research=web_research,
+    )
     return build_description(facts)
 
 
@@ -178,38 +202,124 @@ def run_batch(
     sync_report: Path | None = None,
     catalog: Path | None = None,
     output: Path | None = None,
-    limit: int = 20,
+    limit: int | None = None,
+    force: bool = False,
+    catalog_only: bool = False,
+    web_research: bool = True,
+    simple_format: bool = True,
 ) -> Path:
     sync_path, catalog_path, output_path = default_paths()
     sync_report = sync_report or sync_path
     catalog = catalog or catalog_path
     output = output or output_path
 
-    pending = load_pending_products(
-        sync_report=sync_report,
-        catalog=catalog,
-        descriptions_report=output,
-        limit=limit,
-    )
-    existing = read_descriptions_report(output) if output.is_file() else {}
-    generated = [
-        generate_description_for_product(
-            product.title,
-            code=product.code,
-            woo_product_id=product.woo_product_id,
+    if catalog_only:
+        products = load_pending_products(
+            sync_report=sync_report,
+            catalog=catalog,
+            descriptions_report=output,
+            limit=limit,
+            force=force,
+            catalog_only=True,
         )
-        for product in pending
-    ]
-    merged = merge_descriptions(existing, generated)
+        input_path = catalog
+    else:
+        products = load_pending_products(
+            sync_report=sync_report,
+            catalog=catalog,
+            descriptions_report=output,
+            limit=limit,
+            force=force,
+            catalog_only=False,
+        )
+        input_path = sync_report if sync_report.is_file() else catalog
+
+    if force and catalog_only:
+        products = read_catalog_products(catalog)
+        if limit is not None:
+            products = products[:limit]
+
+    total = len(products)
+    generated: list[ProductDescription] = []
+    for index, product in enumerate(products, start=1):
+        if index == 1 or index % 50 == 0 or index == total:
+            print(f"Generating {index}/{total}...", flush=True)
+        generated.append(
+            generate_description_for_product(
+                product.title,
+                code=product.code,
+                woo_product_id=product.woo_product_id,
+                web_research=web_research,
+            )
+        )
+
     return write_descriptions_report(
         output,
-        merged,
-        input_path=sync_report if sync_report.is_file() else catalog,
+        generated,
+        input_path=input_path,
+        simple_format=simple_format,
     )
 
 
-def main() -> int:
-    report_path = run_batch(limit=20)
+def build_parser() -> argparse.ArgumentParser:
+    sync_report, catalog, descriptions_report = default_paths()
+    parser = argparse.ArgumentParser(
+        description="Generate Persian WooCommerce product descriptions from catalog.xlsx.",
+    )
+    parser.add_argument(
+        "--sync-report",
+        type=Path,
+        default=sync_report,
+        help="Path to sync-report.xlsx (ignored when --catalog-only is set)",
+    )
+    parser.add_argument(
+        "--catalog",
+        type=Path,
+        default=catalog,
+        help="Catalog workbook (parent/simple products only)",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=descriptions_report,
+        help="Path for descriptions-report.xlsx",
+    )
+    parser.add_argument(
+        "--limit",
+        type=int,
+        default=None,
+        help="Maximum number of products to generate",
+    )
+    parser.add_argument(
+        "--all",
+        action="store_true",
+        help="Process all eligible catalog products",
+    )
+    parser.add_argument(
+        "--force",
+        action="store_true",
+        help="Regenerate all products even if already present in the report",
+    )
+    parser.add_argument(
+        "--no-web-research",
+        action="store_true",
+        help="Skip DuckDuckGo web research (use cached/fallback facts only)",
+    )
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    report_path = run_batch(
+        sync_report=args.sync_report,
+        catalog=args.catalog,
+        output=args.output,
+        limit=None if args.all else (args.limit or 20),
+        force=args.force,
+        catalog_only=True,
+        web_research=not args.no_web_research,
+        simple_format=True,
+    )
     print(f"Descriptions report written to: {report_path}")
     return 0
 
