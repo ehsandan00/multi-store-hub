@@ -26,6 +26,9 @@ def test_build_description_contains_sections(tmp_path):
     assert "faq-lilac-block" in result.faq_html
     assert result.short_description.count("<p>") == 2
     assert result.seo_title
+    assert "مزایای اسلی" in result.description
+    assert "rose-table-block" in result.full_description
+    assert "faq-lilac-block" in result.full_description
 
 
 def test_generate_description_for_product():
@@ -48,5 +51,11 @@ def test_read_catalog_products():
 def test_write_descriptions_report(tmp_path):
     item = generate_description_for_product("کرم تست", code="T1")
     path = tmp_path / "descriptions-report.xlsx"
-    write_descriptions_report(path, [item])
+    write_descriptions_report(path, [item], simple=True)
     assert path.is_file()
+    from openpyxl import load_workbook
+
+    workbook = load_workbook(path, read_only=True, data_only=True)
+    headers = list(workbook.worksheets[0].iter_rows(values_only=True))[0]
+    workbook.close()
+    assert headers == ("sku", "product_name", "short_description", "full_description")
